@@ -128,6 +128,17 @@
     .sscw--ready .sscw__wheel:focus-visible { outline-offset: 2px; }
 }
 
+@media (max-width: 920px) {
+    @supports (width: 1cqw) {
+        .sscw--ready .sscw__wheel { container-type: inline-size; }
+        .sscw--ready ul.sscw__list {
+            width: max-content;
+            min-width: 100%;
+            padding-inline: max(0px, calc(50cqw - var(--sscw-tile) / 2));
+        }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sscw--ready .sscw__option { transition: none; }
     .sscw__fade-in { animation: none; }
