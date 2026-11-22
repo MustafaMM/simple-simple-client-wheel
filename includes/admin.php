@@ -90,8 +90,8 @@ function sanitize_profile( array $raw ) {
     }
     $output['image_id'] = isset( $raw['image_id'] ) && is_numeric( $raw['image_id'] ) ? absint( $raw['image_id'] ) : 0;
     $output['image_url'] = '';
-    $url = isset( $raw['image_url'] ) && is_string( $raw['image_url'] ) ? esc_url_raw( $raw['image_url'], [ 'http', 'https' ] ) : '';
-    if ( $url && 0 === strpos( set_url_scheme( $url ), trailingslashit( set_url_scheme( wp_get_upload_dir()['baseurl'] ) ) ) ) {
+    $url = local_image_url( $raw['image_url'] ?? '' );
+    if ( $url ) {
         $output['image_url'] = $url;
         $output['image_id'] = $output['image_id'] ?: attachment_url_to_postid( $url );
     }
@@ -111,68 +111,4 @@ add_action( 'save_post_' . POST_TYPE, static function ( $post_id ) {
     if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['sscw_nonce'] ) ), 'sscw_save_' . $post_id ) ) {
         update_post_meta( $post_id, PROFILE_KEY, wp_slash( sanitize_profile( wp_unslash( $_POST['sscw'] ) ) ) );
     }
-} );
-
-add_action( 'admin_menu', static function () {
-    add_submenu_page(
-        'edit.php?post_type=' . POST_TYPE,
-        __( 'Import Client Wheel profiles', 'simple-simple-client-wheel' ),
-        __( 'Import Client Wheel profiles', 'simple-simple-client-wheel' ),
-        'manage_options',
-        'sscw-import',
-        __NAMESPACE__ . '\render_import'
-    );
-} );
-
-function render_import() {
-    ?>
-    <div class="wrap">
-        <h1><?php esc_html_e( 'Import Client Wheel profiles', 'simple-simple-client-wheel' ); ?></h1>
-        <?php if ( isset( $_GET['sscw_imported'] ) ) : ?>
-            <div class="notice notice-success"><p>
-                <?php printf( esc_html__( 'Saved %d client profiles.', 'simple-simple-client-wheel' ), absint( $_GET['sscw_imported'] ) ); ?>
-            </p></div>
-        <?php endif; ?>
-        <p><?php esc_html_e( 'Paste an array of profile records identified by case study slug. The import updates the Client Wheel fields for those cases.', 'simple-simple-client-wheel' ); ?></p>
-        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-            <input type="hidden" name="action" value="sscw_import">
-            <?php wp_nonce_field( 'sscw_import' ); ?>
-            <label for="sscw_json"><?php esc_html_e( 'Profile JSON', 'simple-simple-client-wheel' ); ?></label>
-            <textarea id="sscw_json" name="sscw_json" rows="10" class="large-text code" required></textarea>
-            <?php submit_button( __( 'Import profiles', 'simple-simple-client-wheel' ) ); ?>
-        </form>
-    </div>
-    <?php
-}
-
-add_action( 'admin_post_sscw_import', static function () {
-    if ( ! current_user_can( 'manage_options' ) ) {
-        wp_die( esc_html__( 'You do not have permission to import profiles.', 'simple-simple-client-wheel' ), '', [ 'response' => 403 ] );
-    }
-    check_admin_referer( 'sscw_import' );
-    $json = isset( $_POST['sscw_json'] ) && is_string( $_POST['sscw_json'] ) ? wp_unslash( $_POST['sscw_json'] ) : '';
-    $rows = strlen( $json ) < 250000 ? json_decode( $json, true, 12 ) : null;
-    if ( ! is_array( $rows ) || ! $rows || count( $rows ) > 200 ) {
-        wp_die( esc_html__( 'Provide a valid JSON array with up to 200 profiles.', 'simple-simple-client-wheel' ), '', [ 'response' => 400 ] );
-    }
-
-    $by_slug = array_column( published_cases(), 'ID', 'post_name' );
-    $profiles = [];
-    foreach ( $rows as $row ) {
-        $slug = is_array( $row ) && isset( $row['slug'] ) && is_string( $row['slug'] ) ? sanitize_title( $row['slug'] ) : '';
-        $id = $by_slug[ $slug ] ?? 0;
-        if ( ! $id || isset( $profiles[ $id ] ) || ! current_user_can( 'edit_post', $id ) ) {
-            wp_die( sprintf( esc_html__( 'Unknown, duplicate, or unavailable case study: %s', 'simple-simple-client-wheel' ), esc_html( $slug ) ), '', [ 'response' => 400 ] );
-        }
-        $profiles[ $id ] = sanitize_profile( $row );
-    }
-    foreach ( $profiles as $id => $item ) {
-        update_post_meta( $id, PROFILE_KEY, wp_slash( $item ) );
-    }
-    $redirect = add_query_arg(
-        [ 'post_type' => POST_TYPE, 'page' => 'sscw-import', 'sscw_imported' => count( $profiles ) ],
-        admin_url( 'edit.php' )
-    );
-    wp_safe_redirect( $redirect );
-    exit;
 } );

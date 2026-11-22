@@ -51,8 +51,50 @@ function case_image( $case, $item ) {
     return [ 'src' => $item['image_url'], 'srcset' => '', 'alt' => '' ];
 }
 
-function case_preview( $case ) {
-    $item = profile( $case->ID );
+function local_image_url( $value ) {
+    $url = is_string( $value ) ? esc_url_raw( $value, [ 'http', 'https' ] ) : '';
+    $uploads = trailingslashit( set_url_scheme( wp_get_upload_dir()['baseurl'] ) );
+    return $url && 0 === strpos( set_url_scheme( $url ), $uploads ) ? $url : '';
+}
+
+function widget_profile( array $row ) {
+    if ( 'yes' !== ( $row['custom_preview'] ?? '' ) ) {
+        return [];
+    }
+    $item = [];
+    foreach ( [ 'name', 'industry', 'subtitle', 'result', 'result_label' ] as $key ) {
+        $value = $row[ 'preview_' . $key ] ?? '';
+        if ( is_string( $value ) && '' !== trim( $value ) ) {
+            $item[ $key ] = sanitize_text_field( $value );
+        }
+    }
+    if ( ! empty( $row['preview_summary'] ) && is_string( $row['preview_summary'] ) ) {
+        $item['summary'] = sanitize_textarea_field( $row['preview_summary'] );
+    }
+    if ( ! empty( $row['preview_services'] ) && is_array( $row['preview_services'] ) ) {
+        $item['services'] = array_values( array_intersect( array_keys( services() ), $row['preview_services'] ) );
+    }
+    $media = is_array( $row['preview_image'] ?? null ) ? $row['preview_image'] : [];
+    $image_id = isset( $media['id'] ) && is_numeric( $media['id'] ) ? absint( $media['id'] ) : 0;
+    $image_url = local_image_url( $media['url'] ?? '' );
+    if ( ( $image_id && wp_attachment_is_image( $image_id ) ) || $image_url ) {
+        $item['image_id'] = $image_id;
+        $item['image_url'] = $image_url;
+    }
+    foreach ( [ 'crop_x', 'crop_y' ] as $key ) {
+        $value = $row[ 'preview_' . $key ] ?? null;
+        if ( is_numeric( $value ) ) {
+            $item[ $key ] = max( 0, min( 100, (int) $value ) );
+        }
+    }
+    if ( in_array( $row['preview_fit'] ?? '', [ 'cover', 'contain' ], true ) ) {
+        $item['fit'] = $row['preview_fit'];
+    }
+    return $item;
+}
+
+function case_preview( $case, array $override = [] ) {
+    $item = array_replace( profile( $case->ID ), $override );
     $item['id'] = $case->ID;
     $item['name'] = $item['name'] ?: get_the_title( $case );
     $item['summary'] = $item['summary'] ?: wp_strip_all_tags( $case->post_excerpt );

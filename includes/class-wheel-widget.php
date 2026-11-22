@@ -63,13 +63,66 @@ final class Wheel_Widget extends Widget_Base {
             'options' => $options,
             'default' => '',
         ] );
+        $order->add_control( 'custom_preview', [
+            'label'        => __( 'Edit preview in this widget', 'simple-simple-client-wheel' ),
+            'type'         => Controls::SWITCHER,
+            'return_value' => 'yes',
+        ] );
+        $custom = [ 'custom_preview' => 'yes' ];
+        $preview_fields = [
+            'preview_name'         => __( 'Client name', 'simple-simple-client-wheel' ),
+            'preview_industry'     => __( 'Industry', 'simple-simple-client-wheel' ),
+            'preview_subtitle'     => __( 'One-line description', 'simple-simple-client-wheel' ),
+            'preview_summary'      => __( 'Short summary', 'simple-simple-client-wheel' ),
+            'preview_result'       => __( 'Optional result', 'simple-simple-client-wheel' ),
+            'preview_result_label' => __( 'What the result measures', 'simple-simple-client-wheel' ),
+        ];
+        foreach ( $preview_fields as $key => $label ) {
+            $order->add_control( $key, [
+                'label'       => $label,
+                'type'        => 'preview_summary' === $key ? Controls::TEXTAREA : Controls::TEXT,
+                'label_block' => true,
+                'condition'   => $custom,
+            ] );
+        }
+        $order->add_control( 'preview_services', [
+            'label'       => __( 'Services', 'simple-simple-client-wheel' ),
+            'type'        => Controls::SELECT2,
+            'options'     => services(),
+            'multiple'    => true,
+            'label_block' => true,
+            'condition'   => $custom,
+        ] );
+        $order->add_control( 'preview_image', [
+            'label'     => __( 'Preview image', 'simple-simple-client-wheel' ),
+            'type'      => Controls::MEDIA,
+            'default'   => [ 'id' => '', 'url' => '' ],
+            'condition' => $custom,
+        ] );
+        $order->add_control( 'preview_fit', [
+            'label'     => __( 'Image fit', 'simple-simple-client-wheel' ),
+            'type'      => Controls::SELECT,
+            'options'   => [ '' => __( 'Case study default', 'simple-simple-client-wheel' ), 'cover' => __( 'Fill frame', 'simple-simple-client-wheel' ), 'contain' => __( 'Show entire image', 'simple-simple-client-wheel' ) ],
+            'default'   => '',
+            'condition' => $custom,
+        ] );
+        foreach ( [ 'x' => __( 'Horizontal image focus (%)', 'simple-simple-client-wheel' ), 'y' => __( 'Vertical image focus (%)', 'simple-simple-client-wheel' ) ] as $axis => $label ) {
+            $order->add_control( 'preview_crop_' . $axis, [
+                'label'     => $label,
+                'type'      => Controls::NUMBER,
+                'min'       => 0,
+                'max'       => 100,
+                'condition' => $custom,
+            ] );
+        }
         $this->add_control( 'client_order', [
             'label'       => __( 'Client order', 'simple-simple-client-wheel' ),
             'description' => __( 'Drag these clients into order. In All mode, other published case studies follow them.', 'simple-simple-client-wheel' ),
             'type'        => Controls::REPEATER,
             'fields'      => $order->get_controls(),
             'title_field' => '<# var sscwNames = ' . wp_json_encode( (object) $options, JSON_HEX_TAG | JSON_HEX_AMP ) .
-                '; #>{{{ _.escape(sscwNames[case_id] || ' . wp_json_encode( __( 'Choose a case study', 'simple-simple-client-wheel' ) ) . ') }}}',
+                '; var sscwName = typeof preview_name !== "undefined" && preview_name; #>{{{ _.escape(sscwName || sscwNames[case_id] || ' .
+                wp_json_encode( __( 'Choose a case study', 'simple-simple-client-wheel' ) ) . ') }}}',
         ] );
         $this->add_control( 'exclude', [
             'label'     => __( 'Hide case studies', 'simple-simple-client-wheel' ),
@@ -166,7 +219,14 @@ final class Wheel_Widget extends Widget_Base {
         $settings = $this->get_settings_for_display();
         $posts = array_column( published_cases(), null, 'ID' );
         $all = 'selected' !== ( $settings['source'] ?? 'all' );
-        $order = array_map( 'absint', array_column( (array) ( $settings['client_order'] ?? [] ), 'case_id' ) );
+        $rows = [];
+        foreach ( (array) ( $settings['client_order'] ?? [] ) as $row ) {
+            $id = absint( $row['case_id'] ?? 0 );
+            if ( isset( $posts[ $id ] ) && ! isset( $rows[ $id ] ) ) {
+                $rows[ $id ] = $row;
+            }
+        }
+        $order = array_keys( $rows );
         $excluded = $all ? array_map( 'absint', (array) ( $settings['exclude'] ?? [] ) ) : [];
         $ids = array_unique( array_diff( array_merge( $order, $all ? array_keys( $posts ) : [] ), $excluded ) );
         $ids = array_values( array_intersect( $ids, array_keys( $posts ) ) );
@@ -177,8 +237,8 @@ final class Wheel_Widget extends Widget_Base {
             return;
         }
 
-        $items = array_map( static function ( $id ) use ( $posts ) {
-            return case_preview( $posts[ $id ] );
+        $items = array_map( static function ( $id ) use ( $posts, $rows ) {
+            return case_preview( $posts[ $id ], widget_profile( $rows[ $id ] ?? [] ) );
         }, $ids );
         $start_id = absint( $settings['start_case'] ?? 0 );
         $start = array_search( $start_id, $ids, true );
