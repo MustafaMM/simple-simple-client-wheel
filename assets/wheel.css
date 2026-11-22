@@ -30,8 +30,12 @@
     font: 600 13px/1.15 "DM Sans", system-ui, sans-serif; letter-spacing: 0;
 }
 .sscw__chips button span { color: var(--sscw-accent); margin-inline-start: 8px; font: italic 400 14px/1 var(--sscw-serif); }
-.sscw__chips button:hover, .sscw__arrows button:hover { border-color: var(--sscw-accent); }
-.sscw__chips button[aria-pressed="true"] { background: var(--sscw-ink); border-color: var(--sscw-ink); color: var(--sscw-paper); }
+.sscw :is(.sscw__chips, .sscw__arrows) button:not(:disabled, [aria-pressed="true"]):is(:hover, :focus, :active) {
+    background: var(--sscw-surface);
+    border-color: var(--sscw-accent);
+    color: var(--sscw-ink);
+}
+.sscw .sscw__chips button[aria-pressed="true"] { background: var(--sscw-ink); border-color: var(--sscw-ink); color: var(--sscw-paper); }
 .sscw__chips button[aria-pressed="true"] span { color: #e5cf9f; }
 
 .sscw__card { grid-column: 2; grid-row: 1; min-width: 0; }
@@ -69,7 +73,7 @@
 .sscw__hint { color: var(--sscw-muted); font: italic 400 14px/1.35 var(--sscw-serif); }
 .sscw__arrows { display: flex; gap: 7px; }
 .sscw__arrows button { width: 44px; height: 44px; padding: 0; font-size: 18px; }
-.sscw__arrows button:disabled { color: var(--sscw-muted); opacity: .45; cursor: default; }
+.sscw .sscw__arrows button:disabled { background: transparent; border-color: var(--sscw-line); color: var(--sscw-muted); opacity: .45; cursor: default; }
 
 @media (min-width: 921px) {
     .sscw--ready .sscw__wheel {
