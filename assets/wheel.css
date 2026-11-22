@@ -102,7 +102,7 @@
     .sscw__chips { display: none; }
     .sscw__filter-mobile { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--sscw-muted); font-size: 13px; }
     .sscw__filter-mobile select {
-        max-width: 100%; min-height: 41px; background: transparent; border: 1px solid var(--sscw-line); border-radius: 50px;
+        width: auto; max-width: 100%; min-height: 41px; background: transparent; border: 1px solid var(--sscw-line); border-radius: 50px;
         color: var(--sscw-ink); padding: 6px 25px 6px 13px; font: 600 13px "DM Sans", system-ui, sans-serif;
     }
     .sscw__photo { aspect-ratio: var(--sscw-aspect, 1.85); }
@@ -116,7 +116,7 @@
     .sscw__action { margin-top: 4px; padding-top: 0; border: 0; }
     .sscw--ready .sscw__wheel { max-height: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-inline: contain; scrollbar-width: none; }
     .sscw--ready .sscw__wheel::-webkit-scrollbar { display: none; }
-    .sscw--ready .sscw__list {
+    .sscw--ready ul.sscw__list {
         --sscw-tile: min(var(--sscw-mobile-width), 67vw);
         display: flex; gap: 8px; padding-inline: max(0px, calc(50% - var(--sscw-tile) / 2));
     }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Simple Simple Client Wheel
  * Description: An editable case study wheel for Elementor with desktop and mobile layouts.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Simple Simple Advertising
@@ -13,7 +13,7 @@ namespace SimpleSimple\ClientWheel;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const PLUGIN_FILE = __FILE__;
 const POST_TYPE = 'case-studies';
 const PROFILE_KEY = '_sscw_client_profile';
