@@ -27,8 +27,8 @@
         let selected = data.start;
         let displayedId = choices[selected].id;
         let imageRequest = 0;
+        let copyAnimations = [];
         let scrollTimer;
-        let scrollGoal = null;
         let wheelDelta = 0;
         let lastWheelTime = 0;
         let dragStart = null;
@@ -130,6 +130,14 @@
             photo.setAttribute('aria-label', item.name + ' case study');
             if (announce) status.textContent = item.name + ', ' + fields.count.textContent;
             showImage(item);
+
+            copyAnimations.forEach(animation => animation.cancel());
+            copyAnimations = mobile.matches && !reducedMotion.matches
+                ? [fields.subtitle.parentElement, name].map(element => element.animate([
+                    { opacity: 0.65, transform: 'translateY(4px)' },
+                    { opacity: 1, transform: 'translateY(0)' },
+                ], { duration: 260, easing: 'cubic-bezier(.2,.65,.3,1)' }))
+                : [];
         }
 
         function centerMobile(behavior) {
@@ -139,7 +147,6 @@
             const viewport = wheel.getBoundingClientRect();
             const distance = row.left + row.width / 2 - viewport.left - wheel.clientWidth / 2;
             if (Math.abs(distance) < 1) return;
-            scrollGoal = choices[selected].id;
             wheel.scrollTo({ left: wheel.scrollLeft + distance, behavior });
         }
 
@@ -158,7 +165,6 @@
             desktopFilters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === key)));
             if (deviceFilter) deviceFilter.value = key;
             choices = filtered;
-            scrollGoal = null;
             window.clearTimeout(scrollTimer);
             select(0, { instant: true });
         }
@@ -202,7 +208,6 @@
         }, { passive: false });
 
         wheel.addEventListener('pointerdown', event => {
-            scrollGoal = null;
             dragMoved = false;
             if (mobile.matches || event.button !== 0) return;
             dragStart = { id: event.pointerId, y: event.clientY, index: selected };
@@ -227,28 +232,48 @@
         wheel.addEventListener('pointercancel', release);
         wheel.addEventListener('pointerleave', () => { if (!dragMoved) release(); });
 
-        wheel.addEventListener('scroll', () => {
+        function settleMobileSelection() {
             if (!mobile.matches) return;
-            window.clearTimeout(scrollTimer);
-            scrollTimer = window.setTimeout(() => {
-                const center = wheel.getBoundingClientRect().left + wheel.clientWidth / 2;
-                let nearest = selected;
-                let distance = Infinity;
-                choices.forEach((item, index) => {
-                    const box = options.get(item.id).getBoundingClientRect();
-                    const offset = Math.abs(box.left + box.width / 2 - center);
-                    if (offset < distance) {
-                        nearest = index;
-                        distance = offset;
-                    }
-                });
-                if (scrollGoal === null || choices[nearest].id !== scrollGoal) select(nearest, { center: false });
-                scrollGoal = null;
-            }, 125);
-        }, { passive: true });
+            const center = wheel.getBoundingClientRect().left + wheel.clientWidth / 2;
+            let nearest = selected;
+            let distance = Infinity;
+            choices.forEach((item, index) => {
+                const box = options.get(item.id).getBoundingClientRect();
+                const offset = Math.abs(box.left + box.width / 2 - center);
+                if (offset < distance) {
+                    nearest = index;
+                    distance = offset;
+                }
+            });
+            if (nearest !== selected) select(nearest, { center: false });
+        }
+
+        if ('onscrollend' in wheel) {
+            wheel.addEventListener('scrollend', settleMobileSelection);
+        } else {
+            wheel.addEventListener('scroll', () => {
+                if (!mobile.matches) return;
+                window.clearTimeout(scrollTimer);
+                scrollTimer = window.setTimeout(settleMobileSelection, 100);
+            }, { passive: true });
+        }
 
         root.addEventListener('sscw-viewport-change', () => select(selected, { instant: true, announce: false }));
         select(selected, { instant: true, announce: false });
+
+        const widget = root.closest('.elementor-widget-simple_simple_client_wheel');
+        if (widget && typeof ResizeObserver === 'function') {
+            // Elementor's mobile flex layout can size the widget shorter than its rendered contents.
+            const observer = new ResizeObserver(([entry]) => {
+                if (!root.isConnected) {
+                    observer.disconnect();
+                    return;
+                }
+                const height = entry.borderBoxSize?.[0]?.blockSize ?? root.offsetHeight;
+                widget.style.setProperty('--sscw-content-height', Math.ceil(height) + 'px');
+            });
+            observer.observe(root);
+        }
     }
 
     function boot() {
